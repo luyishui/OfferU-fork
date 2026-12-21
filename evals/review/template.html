@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OfferU Stage 2B · 双轨评测集审阅页</title>
+    <style>
+/*__STYLES__*/
+    </style>
+  </head>
+  <body>
+    <div class="layout">
+      <aside class="sidebar" aria-label="评测集导航">
+        <div class="brand" id="brand-home" role="button" tabindex="0">
+          <div class="brand-mark">OU</div>
+          <div>
+            <div class="brand-title">OfferU · 评测集审阅</div>
+            <div class="brand-sub">Stage 2B · Review Gate</div>
+          </div>
+        </div>
+
+        <div class="gate-banner">
+          <span class="gate-dot"></span>
+          <span>未跑真模型矩阵 · 先审设计再放行 Stage 2C</span>
+        </div>
+
+        <div class="search-wrap">
+          <input id="search" type="search" placeholder="搜索 Case ID / 标题 / hiddenFacts / 断言…" autocomplete="off" />
+          <span class="search-hint">/</span>
+        </div>
+
+        <div class="filters" role="group" aria-label="筛选">
+          <button type="button" class="filter-btn active" data-filter="all">全部</button>
+          <button type="button" class="filter-btn" data-filter="A">轨道 A</button>
+          <button type="button" class="filter-btn" data-filter="B">轨道 B</button>
+          <button type="button" class="filter-btn" data-filter="dual">双控</button>
+        </div>
+
+        <nav id="nav" class="nav"></nav>
+
+        <div class="sidebar-foot">
+          <div>输入 / 种子数据库 / hiddenFacts / 二元断言，一页逐条审。</div>
+          <div class="mono">generated: <span id="generated-at">—</span></div>
+        </div>
+      </aside>
+
+      <main id="main" class="main" tabindex="-1"></main>
+    </div>
+
+    <script id="review-data" type="application/json">__REVIEW_DATA__</script>
+    <script>
+/*__APP__*/
+    </script>
+  </body>
+</html>

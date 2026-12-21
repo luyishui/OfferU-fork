@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OfferU Eval 看诊与人工打标台 · Stage 2C</title>
+  <style>
+/*__STYLES__*/
+  </style>
+</head>
+<body>
+  <div class="drop-overlay" id="dropOverlay">松开即可导入已有 stage2c-labels.jsonl 断点续标</div>
+  <div class="toast" id="toast"></div>
+  <header class="topbar">
+    <div class="brand">
+      <span>OfferU Eval 看诊与打标台</span>
+      <span class="brand-badge" id="datasetBadge">正在载入 Stage 2C 有效矩阵…</span>
+      <button class="btn btn-sm hidden" id="runPickerBtn" onclick="toggleRunDrawer()">📂 切换实验 / 对比基线 ▾</button>
+      <button class="btn btn-sm hidden" id="refreshRunsBtn" onclick="refreshRuns(true)" title="重新扫描 evals/runs/*.json">🔄 刷新</button>
+      <span class="save-status hidden" id="saveStatus"></span>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      <span class="progress-text" id="progressText">已打标 0 / 0</span>
+    </div>
+    <div class="topbar-actions">
+      <input type="file" id="labelFileInput" accept=".jsonl,.json" hidden />
+      <button class="btn" id="importLabelBtn" onclick="document.getElementById('labelFileInput').click()">📥 导入 labels.jsonl</button>
+      <button class="btn" id="exportCsvBtn" onclick="exportCSV()">📊 导出 stage2c-labels.csv</button>
+      <button class="btn btn-primary" id="exportJsonlBtn" onclick="exportJSONL()">💾 导出 stage2c-labels.jsonl</button>
+    </div>
+  </header>
+
+  <div class="run-drawer-backdrop hidden" id="runDrawerBackdrop" onclick="toggleRunDrawer(false)"></div>
+  <aside class="run-drawer hidden" id="runDrawer">
+    <div class="run-drawer-head">
+      <div>
+        <div class="run-drawer-title">实验报告自动发现（evals/runs/*.json）</div>
+        <div class="run-drawer-sub" id="runDrawerSub">终端跑完 experiment.ts 后点刷新即自动出现，无需重启或打包</div>
+      </div>
+      <button class="btn btn-sm" onclick="toggleRunDrawer(false)">✕ 关闭</button>
+    </div>
+    <div class="run-drawer-controls">
+      <div class="run-drawer-row">
+        <button class="btn btn-primary btn-sm" id="loadAcceptedBtn" onclick="loadAcceptedPreset()">⭐ 加载 Stage 2C Accepted 正式合集</button>
+        <button class="btn btn-sm" id="mergeSelectedRunsBtn" onclick="loadSelectedRuns()">🔀 合并加载已勾选 (<span id="selectedRunsCount">0</span>)</button>
+        <label class="checkbox-inline"><input type="checkbox" id="hideFakeToggle" checked onchange="renderRunDrawerList()" /> 隐藏 fake / smoke</label>
+      </div>
+      <div class="run-drawer-row">
+        <label class="baseline-label" for="baselineSelect">基线对比（Baseline Diff）：</label>
+        <select id="baselineSelect" class="baseline-select" onchange="onBaselineChange()"></select>
+        <input id="runSearchInput" class="search-input" style="flex:1;min-width:160px;" placeholder="按文件名 / 模型 / 轨道筛选实验…" oninput="renderRunDrawerList()" />
+      </div>
+    </div>
+    <div class="run-drawer-list" id="runDrawerList"></div>
+  </aside>
+
+  <main class="workspace">
+    <aside class="left-pane">
+      <div class="filter-bar">
+        <input id="searchInput" class="search-input" placeholder="搜索 case_id / 模型 / 评分 / 失败检查 / Rubric…" autocomplete="off" />
+        <div class="filter-pills" id="filterPills">
+          <span class="pill active" data-filter="all">全部</span>
+          <span class="pill" data-filter="fail">仅看失败</span>
+          <span class="pill" data-filter="rubric">带 Rubric</span>
+          <span class="pill" data-filter="unlabeled">未打标</span>
+          <span class="pill" data-filter="labeled">已打标</span>
+          <span class="pill hidden" data-filter="regressed" id="pillRegressed">仅看退化</span>
+          <span class="pill hidden" data-filter="diff" id="pillDiff">仅看变化</span>
+        </div>
+        <div class="baseline-banner hidden" id="baselineBanner"></div>
+        <div class="batch-bar hidden" id="batchBar">
+          <div class="batch-bar-top">
+            <span id="batchCountText">已选 0 条</span>
+            <div style="display:flex;gap:4px;">
+              <button class="btn btn-sm" onclick="selectAllFilteredForBatch()">全选当前</button>
+              <button class="btn btn-sm" onclick="clearBatchSelection()">清空</button>
+            </div>
+          </div>
+          <div class="batch-bar-actions">
+            <button class="btn btn-sm" onclick="batchSetVerdict('PASS')">✅ 批量 PASS</button>
+            <button class="btn btn-sm" onclick="batchSetVerdict('FAIL')">❌ 批量 FAIL</button>
+            <button class="btn btn-sm" onclick="batchSetVerdict('TBD')">⏸ 批量待定</button>
+            <select id="batchTagSelect" class="batch-select" onchange="batchAddTag(this.value);this.value='';"></select>
+          </div>
+        </div>
+      </div>
+      <div class="case-list" id="caseList"></div>
+    </aside>
+    <section class="center-pane">
+      <div class="case-header">
+        <div class="case-header-row">
+          <div>
+            <div class="case-title" id="caseTitle">请选择左侧用例</div>
+            <div class="case-sub" id="caseSub"></div>
+          </div>
+          <div id="caseHeaderLinks"></div>
+        </div>
+        <div class="session-tabs" id="sessionTabs" style="display:none;"></div>
+        <div class="highlight-legend" id="highlightLegend"></div>
+      </div>
+      <div class="chat-stream" id="chatStream"></div>
+    </section>
+    <aside class="right-pane">
+      <div class="evidence-scroll" id="evidenceScroll">
+        <div class="panel-section">
+          <div class="section-head"><span>自动判定（失败项与 Rubric 置顶）</span><span id="checkSummaryBadge"></span></div>
+          <div class="section-body" id="checksBody"></div>
+        </div>
+        <div class="panel-section">
+          <div class="section-head"><span>业务实体字段级 Diff（仅变动/告警项）</span><span id="diffSummaryBadge"></span></div>
+          <div class="entity-tabs" id="entityTabs">
+            <div class="entity-tab active" data-entity="memories">记忆 <span id="cnt-memories"></span></div>
+            <div class="entity-tab" data-entity="docs">简历/文档 <span id="cnt-docs"></span></div>
+            <div class="entity-tab" data-entity="jobs">岗位 <span id="cnt-jobs"></span></div>
+            <div class="entity-tab" data-entity="mail">邮件 <span id="cnt-mail"></span></div>
+          </div>
+          <div class="section-body" id="entityDiffBody"></div>
+        </div>
+      </div>
+      <div class="label-dock">
+        <div class="rubric-focus-box" id="rubricFocusBox"><strong>当前人工判定焦点：</strong>综合检查本轮是否满足业务契约与语义边界。</div>
+        <div class="verdict-row">
+          <button class="verdict-btn pass" id="btnPass" onclick="setVerdict('PASS')">✅ PASS <kbd>1</kbd></button>
+          <button class="verdict-btn fail" id="btnFail" onclick="setVerdict('FAIL')">❌ FAIL <kbd>2</kbd></button>
+          <button class="verdict-btn skip" id="btnSkip" onclick="setVerdict('TBD')">⏸ 待定 <kbd>3</kbd></button>
+        </div>
+        <div class="chip-group" id="failureChips"></div>
+        <textarea id="noteInput" class="note-input" rows="2" placeholder="一句话记录判定理由（Critique Shadowing，供校准 Judge Prompt）..."></textarea>
+        <div class="dock-footer">
+          <span>快捷键：1 / 2 / 3 打标 · J 下一条 · K 上一条（输入框聚焦时禁用）</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-sm" id="prevCaseBtn" onclick="navigateCase(-1)">↑ 上一条 (K)</button>
+            <button class="btn btn-sm" id="nextCaseBtn" onclick="navigateCase(1)">↓ 下一条 (J)</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+  <script id="review-data" type="application/json">__REVIEW_DATA__</script>
+  <script>
+/*__APP__*/
+  </script>
+</body>
+</html>

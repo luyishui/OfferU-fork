@@ -1,0 +1,24 @@
+services:
+  phoenix:
+    # 本地 Phoenix Server，锁定为已验收的 arize-phoenix-v23.0.0 镜像 digest
+    # （Docker Hub 的 latest 会随发版漂移；升级时先跑 smoke 再更新 digest）。
+    image: arizephoenix/phoenix@sha256:e45e02e58beb664c52af2f251cd808c5ee5326caa5ee2868fc9bf01e72ae41ed
+    container_name: offeru-phoenix
+    ports:
+      - "127.0.0.1:6006:6006"
+      - "127.0.0.1:4317:4317"
+    environment:
+      - PHOENIX_WORKING_DIR=/mnt/data
+      # Phoenix 21+ 的 Docker 镜像默认 PHOENIX_HOST=:: 并因此开启鉴权；本工程只把端口映射到宿主机 127.0.0.1，
+      # 单人本机离线评测显式关闭鉴权，避免本地还要先建 API Key。
+      - PHOENIX_ENABLE_AUTH=false
+    volumes:
+      # 用 Docker named volume 而不是 Windows 宿主目录 bind mount：SQLite WAL 在 Docker Desktop 的
+      # Windows 文件共享挂载上会出现 reader「unable to open database file」/ 写入落盘延迟。
+      # named volume 重启 / 重建容器后仍保留 Dataset / Experiment / Trace；`docker compose down -v` 清空。
+      - phoenix_data:/mnt/data
+    restart: unless-stopped
+
+volumes:
+  phoenix_data:
+    name: offeru-phoenix-data

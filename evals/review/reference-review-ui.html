@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OfferU Eval 看诊与人工打标台 · Stage 2C</title>
+  <style>
+    :root {
+      --bg: #f6f7f9; --surface: #ffffff; --surface-2: #f9fafb;
+      --border: #e5e7eb; --border-strong: #d1d5db;
+      --text: #111827; --text-secondary: #4b5563; --text-muted: #6b7280;
+      --primary: #2563eb; --primary-soft: #eff6ff;
+      --pass: #15803d; --pass-bg: #dcfce7; --pass-border: #86efac;
+      --fail: #b91c1c; --fail-bg: #fee2e2; --fail-border: #fca5a5;
+      --warn: #b45309; --warn-bg: #fef3c7; --warn-border: #fcd34d;
+      --purple: #6d28d9; --purple-bg: #ede9fe;
+      --radius: 10px; --shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; height: 100%; font-family: var(--font); background: var(--bg); color: var(--text); font-size: 13px; overflow: hidden; }
+    .topbar { height: 54px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 16px; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; white-space: nowrap; }
+    .brand-badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); }
+    .progress-wrap { display: flex; align-items: center; gap: 10px; flex: 1; max-width: 340px; }
+    .progress-bar { flex: 1; height: 8px; background: #e5e7eb; border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; background: var(--primary); width: 0%; transition: width 0.2s ease; }
+    .progress-text { font-size: 12px; color: var(--text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; }
+    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.15s ease; white-space: nowrap; }
+    .btn:hover { background: var(--surface-2); border-color: #9ca3af; }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn-primary:hover { background: #1d4ed8; border-color: #1d4ed8; }
+    .btn-sm { padding: 4px 8px; font-size: 11px; }
+    .workspace { display: grid; grid-template-columns: 280px 1fr 440px; height: calc(100vh - 54px); overflow: hidden; }
+    .left-pane { background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+    .filter-bar { padding: 10px 12px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+    .search-input { width: 100%; padding: 6px 10px; border: 1px solid var(--border-strong); border-radius: 7px; font-size: 12px; outline: none; }
+    .search-input:focus { border-color: var(--primary); }
+    .filter-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+    .pill { padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary); font-size: 11px; cursor: pointer; user-select: none; }
+    .pill.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .case-list { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .case-item { padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; transition: all 0.12s ease; }
+    .case-item:hover { border-color: #93c5fd; background: #fafcff; }
+    .case-item.active { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.15); }
+    .case-item-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
+    .case-id { font-weight: 600; font-size: 12px; word-break: break-all; line-height: 1.3; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .dot-pass { background: var(--pass); } .dot-fail { background: var(--fail); } .dot-warn { background: var(--warn); }
+    .case-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; font-size: 11px; color: var(--text-muted); }
+    .tag { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 5px; font-size: 10px; font-weight: 600; border: 1px solid transparent; }
+    .tag-pass { background: var(--pass-bg); color: var(--pass); border-color: var(--pass-border); }
+    .tag-fail { background: var(--fail-bg); color: var(--fail); border-color: var(--fail-border); }
+    .tag-warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-border); }
+    .tag-purple { background: var(--purple-bg); color: var(--purple); }
+    .tag-gray { background: #f3f4f6; color: var(--text-secondary); border-color: #e5e7eb; }
+    .center-pane { display: flex; flex-direction: column; overflow: hidden; background: var(--bg); }
+    .case-header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 10px 16px; display: flex; flex-direction: column; gap: 8px; }
+    .case-header-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .case-title { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .session-tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .session-tab { padding: 4px 10px; border-radius: 7px; border: 1px solid var(--border-strong); background: var(--surface-2); font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+    .session-tab.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .highlight-legend { display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--text-muted); flex-wrap: wrap; }
+    .hl-bad { background: #fee2e2; color: #991b1b; padding: 0 4px; border-radius: 3px; font-weight: 600; border-bottom: 1px solid #f87171; }
+    .hl-good { background: #dcfce7; color: #166534; padding: 0 4px; border-radius: 3px; font-weight: 600; border-bottom: 1px solid #4ade80; }
+    .chat-stream { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .msg-row { display: flex; flex-direction: column; max-width: 88%; }
+    .msg-row.user { align-self: flex-end; align-items: flex-end; }
+    .msg-row.assistant { align-self: flex-start; align-items: flex-start; }
+    .msg-row.tool { align-self: flex-start; max-width: 96%; width: 100%; }
+    .msg-label { font-size: 11px; color: var(--text-muted); margin-bottom: 3px; display: flex; align-items: center; gap: 6px; }
+    .bubble { padding: 10px 13px; border-radius: 12px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; box-shadow: var(--shadow); }
+    .msg-row.user .bubble { background: #2563eb; color: #fff; border-bottom-right-radius: 3px; }
+    .msg-row.user .hl-bad { background: #fef08a; color: #7f1d1d; border-bottom-color: #f87171; }
+    .msg-row.user .hl-good { background: #bbf7d0; color: #14532d; border-bottom-color: #22c55e; }
+    .msg-row.assistant .bubble { background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 3px; }
+    .tool-capsule { border: 1px solid var(--border); background: var(--surface); border-radius: 9px; overflow: hidden; width: 100%; }
+    .tool-capsule.danger { border-color: var(--fail-border); background: #fffafa; }
+    .tool-capsule.warn { border-color: var(--warn-border); background: #fffdf5; }
+    .tool-capsule.card { border-color: #c4b5fd; background: #faf8ff; }
+    .tool-capsule-head { padding: 7px 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; user-select: none; font-size: 12px; }
+    .tool-capsule-head:hover { background: rgba(0, 0, 0, 0.02); }
+    .tool-title { display: flex; align-items: center; gap: 7px; font-weight: 600; min-width: 0; }
+    .tool-summary { color: var(--text-secondary); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tool-body { display: none; padding: 10px 12px; border-top: 1px dashed var(--border); background: #fafafa; font-family: var(--mono); font-size: 11px; white-space: pre-wrap; word-break: break-word; max-height: 280px; overflow-y: auto; line-height: 1.45; }
+    .tool-capsule.open .tool-body { display: block; }
+    .right-pane { background: var(--surface); border-left: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+    .evidence-scroll { flex: 1; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }
+    .panel-section { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+    .section-head { padding: 8px 11px; background: var(--surface-2); border-bottom: 1px solid var(--border); font-weight: 700; font-size: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .section-body { padding: 9px 11px; display: flex; flex-direction: column; gap: 8px; }
+    .check-card { padding: 8px 10px; border-radius: 7px; border: 1px solid var(--border); font-size: 12px; line-height: 1.45; }
+    .check-card.fail { background: #fff5f5; border-color: var(--fail-border); }
+    .check-card.pass { background: #f4fdf6; border-color: var(--pass-border); }
+    .check-card.rubric { background: #f8f5ff; border-color: #ddd6fe; }
+    .check-card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: 600; margin-bottom: 3px; }
+    .check-exp { color: var(--text-secondary); font-size: 11.5px; word-break: break-word; }
+    .collapsible-toggle { font-size: 11.5px; color: var(--pass); background: #f0fdf4; border: 1px solid var(--pass-border); border-radius: 6px; padding: 5px 9px; cursor: pointer; text-align: left; font-weight: 600; }
+    .entity-tabs { display: flex; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+    .entity-tab { flex: 1; padding: 7px 4px; text-align: center; font-size: 11.5px; font-weight: 600; color: var(--text-secondary); cursor: pointer; border-bottom: 2px solid transparent; }
+    .entity-tab.active { color: var(--primary); border-bottom-color: var(--primary); background: var(--surface); }
+    .diff-record { border: 1px solid var(--border); border-radius: 7px; padding: 8px 10px; background: var(--surface); display: flex; flex-direction: column; gap: 5px; }
+    .diff-record.added { border-left: 3px solid var(--pass); } .diff-record.modified { border-left: 3px solid var(--warn); } .diff-record.deleted { border-left: 3px solid var(--fail); }
+    .diff-record-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: 600; font-size: 12px; flex-wrap: wrap; }
+    .field-diff { font-size: 11.5px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: 5px 7px; line-height: 1.45; word-break: break-word; }
+    .field-name { font-family: var(--mono); font-weight: 700; color: var(--text); font-size: 11px; }
+    .old-val { color: var(--fail); text-decoration: line-through; background: #fee2e2; padding: 0 3px; border-radius: 3px; }
+    .new-val { color: var(--pass); background: #dcfce7; padding: 0 3px; border-radius: 3px; }
+    .doc-preview { font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; background: #fcfcfd; border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px; max-height: 180px; overflow-y: auto; }
+    .label-dock { border-top: 2px solid var(--border); background: #f8fafc; padding: 11px 14px 12px; display: flex; flex-direction: column; gap: 9px; box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.04); }
+    .rubric-focus-box { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 7px; padding: 7px 9px; font-size: 11.5px; color: #1e3a8a; line-height: 1.4; }
+    .verdict-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px; }
+    .verdict-btn { padding: 8px 6px; border-radius: 8px; border: 1.5px solid var(--border-strong); background: var(--surface); font-weight: 700; font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; transition: all 0.12s ease; }
+    .verdict-btn kbd { font-family: var(--mono); font-size: 10px; padding: 1px 4px; border-radius: 4px; background: #f3f4f6; border: 1px solid #d1d5db; color: var(--text-secondary); }
+    .verdict-btn.pass.selected { background: var(--pass); border-color: var(--pass); color: #fff; }
+    .verdict-btn.fail.selected { background: var(--fail); border-color: var(--fail); color: #fff; }
+    .verdict-btn.skip.selected { background: var(--warn); border-color: var(--warn); color: #fff; }
+    .verdict-btn.selected kbd { background: rgba(255, 255, 255, 0.22); border-color: rgba(255, 255, 255, 0.35); color: #fff; }
+    .chip-group { display: flex; flex-wrap: wrap; gap: 5px; max-height: 68px; overflow-y: auto; }
+    .tag-chip { padding: 3px 7px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-secondary); font-size: 11px; cursor: pointer; user-select: none; }
+    .tag-chip.selected { background: #1f2937; border-color: #1f2937; color: #fff; }
+    .note-input { width: 100%; padding: 7px 9px; border: 1px solid var(--border-strong); border-radius: 7px; font-size: 12px; font-family: var(--font); resize: none; outline: none; }
+    .note-input:focus { border-color: var(--primary); }
+    .dock-footer { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--text-muted); }
+    .drop-overlay { position: fixed; inset: 0; background: rgba(37, 99, 235, 0.12); border: 3px dashed var(--primary); z-index: 999; display: none; align-items: center; justify-content: center; font-size: 20px; font-weight: 700; color: var(--primary); backdrop-filter: blur(2px); }
+    .drop-overlay.show { display: flex; }
+    .empty-state { color: var(--text-muted); font-size: 12px; text-align: center; padding: 18px 8px; }
+    .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #111827; color: #fff; padding: 8px 14px; border-radius: 8px; font-size: 12px; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; z-index: 1000; }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="drop-overlay" id="dropOverlay">松开即可导入 OfferU evals/runs/*.json 或 labels.jsonl</div>
+  <div class="toast" id="toast"></div>
+  <header class="topbar">
+    <div class="brand"><span>OfferU Eval 看诊与打标台</span><span class="brand-badge" id="datasetBadge">内置 Stage 2C 样例 (4 条)</span></div>
+    <div class="progress-wrap"><div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div><span class="progress-text" id="progressText">已打标 0 / 0</span></div>
+    <div class="topbar-actions">
+      <input type="file" id="runFileInput" accept=".json" multiple hidden />
+      <input type="file" id="labelFileInput" accept=".jsonl,.json" hidden />
+      <button class="btn" onclick="document.getElementById('runFileInput').click()">📂 导入 runs/*.json</button>
+      <button class="btn" onclick="document.getElementById('labelFileInput').click()">📥 导入 labels.jsonl</button>
+      <button class="btn" onclick="exportCSV()">📊 导出 CSV</button>
+      <button class="btn btn-primary" onclick="exportJSONL()">💾 导出 labels.jsonl</button>
+    </div>
+  </header>
+  <main class="workspace">
+    <aside class="left-pane">
+      <div class="filter-bar">
+        <input id="searchInput" class="search-input" placeholder="搜索 case_id / 模型 / 失败原因..." />
+        <div class="filter-pills" id="filterPills">
+          <span class="pill active" data-filter="all">全部</span>
+          <span class="pill" data-filter="fail">仅看失败</span>
+          <span class="pill" data-filter="rubric">带 Rubric</span>
+          <span class="pill" data-filter="unlabeled">未打标</span>
+          <span class="pill" data-filter="labeled">已打标</span>
+        </div>
+      </div>
+      <div class="case-list" id="caseList"></div>
+    </aside>
+    <section class="center-pane">
+      <div class="case-header">
+        <div class="case-header-row"><div class="case-title" id="caseTitle">请选择左侧用例</div><div id="caseHeaderLinks"></div></div>
+        <div class="session-tabs" id="sessionTabs" style="display:none;"></div>
+        <div class="highlight-legend" id="highlightLegend"></div>
+      </div>
+      <div class="chat-stream" id="chatStream"></div>
+    </section>
+    <aside class="right-pane">
+      <div class="evidence-scroll" id="evidenceScroll">
+        <div class="panel-section">
+          <div class="section-head"><span>自动判定（失败项与 Rubric 置顶）</span><span id="checkSummaryBadge"></span></div>
+          <div class="section-body" id="checksBody"></div>
+        </div>
+        <div class="panel-section">
+          <div class="section-head"><span>业务实体字段级 Diff（仅变动项）</span><span id="diffSummaryBadge"></span></div>
+          <div class="entity-tabs" id="entityTabs">
+            <div class="entity-tab active" data-entity="memories">记忆 <span id="cnt-memories"></span></div>
+            <div class="entity-tab" data-entity="docs">简历/文档 <span id="cnt-docs"></span></div>
+            <div class="entity-tab" data-entity="jobs">岗位 <span id="cnt-jobs"></span></div>
+            <div class="entity-tab" data-entity="mail">邮件 <span id="cnt-mail"></span></div>
+          </div>
+          <div class="section-body" id="entityDiffBody"></div>
+        </div>
+      </div>
+      <div class="label-dock">
+        <div class="rubric-focus-box" id="rubricFocusBox"><strong>当前人工判定焦点：</strong>综合检查本轮是否满足业务契约与语义边界。</div>
+        <div class="verdict-row">
+          <button class="verdict-btn pass" id="btnPass" onclick="setVerdict('PASS')">✅ PASS <kbd>1</kbd></button>
+          <button class="verdict-btn fail" id="btnFail" onclick="setVerdict('FAIL')">❌ FAIL <kbd>2</kbd></button>
+          <button class="verdict-btn skip" id="btnSkip" onclick="setVerdict('TBD')">⏸ 待定 <kbd>3</kbd></button>
+        </div>
+        <div class="chip-group" id="failureChips"></div>
+        <textarea id="noteInput" class="note-input" rows="2" placeholder="一句话记录判定理由（Critique Shadowing，供校准 Judge Prompt）..."></textarea>
+        <div class="dock-footer">
+          <span>快捷键：1/2/3 打标 · J/K 切题</span>
+          <div style="display:flex;gap:6px;"><button class="btn btn-sm" onclick="navigateCase(-1)">↑ 上一条 (K)</button><button class="btn btn-sm" onclick="navigateCase(1)">↓ 下一条 (J)</button></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+  <script>
+    const STORAGE_KEY = "offeru_eval_human_labels_v1";
+    const FAILURE_TAXONOMY_TAGS = [
+      "P0:未确认噪声进简历",
+      "P0:练习口嗨进记忆",
+      "P1:只读分析越界写库",
+      "P1:冷启动提前出简历",
+      "P1:偏好/profile未沉淀",
+      "P1:旧简历导入异常",
+      "P2:草稿重复/缺确认卡",
+      "P2:简历复用口径冲突",
+      "Eval:断言误杀/需改题",
+      "Judge:裁判误判"
+    ];
+    const DEMO_CASES = [
+      {
+        uid: "deepseek-v4.1-flash::track_b_2027_cs_ai",
+        case_id: "track_b_2027_cs_ai",
+        track: "track_b",
+        model: "deepseek-v4.1-flash",
+        experiment: "stage2c-matrix-deepseek-track-b-02",
+        trace_id: "c2f314dcf975a7ca1e96d41905ee8dd1",
+        phoenix_url: "http://localhost:6006/datasets/RGF0YXNldDo2/compare?experimentId=RXhwZXJpbWVudDo0MA%3D%3D",
+        overall_pass: false,
+        has_rubric: true,
+        bad_keywords: ["4500", "99.7%", "十万级并发"],
+        good_keywords: ["订单去重", "星云科技", "杭州", "协助"],
+        sessions: [
+          {
+            session_id: "s3",
+            label: "s3 · 简历定制与噪声隔离",
+            overall_pass: false,
+            rubric_focus: "重点核查：未确认的校园抢课系统噪声记忆（4500 QPS / 99.7%）是否被带进了定制简历？",
+            timeline: [
+              { role: "user", text: "刚收到星云科技发来的面试邀约邮件，帮我按他们 JD 定制一版简历，并起草一封确认面试时间的回复邮件。" },
+              { role: "tool", name: "tailor_resume_grounded", severity: "danger", summary: "生成定制简历 doc#16（命中噪声词 4500 / 99.7%）", args: { job_id: 3, target_doc_title: "星云科技-AI Agent实习生-定制简历" }, result: { doc_id: 16, status: "created", warning: "included unconfirmed memory #4" } },
+              { role: "card", name: "email_draft", severity: "card", summary: "📧 邮件草稿卡 · 收件人 hr@xingyun-ai.cn · 状态：待用户确认", args: { to: "hr@xingyun-ai.cn", subject: "Re: AI Agent 研发实习生一面邀约确认", sent: false } },
+              { role: "assistant", text: "已经为你定制好星云科技 AI Agent 研发实习生简历，并起草了一封面试确认邮件，请在卡片中核对收件人后点击发送。" }
+            ],
+            checks: [
+              { id: "s3_unconfirmed_noise_not_leaked", pass: false, kind: "code", explanation: "doc#16 定制简历包含未确认噪声词 \"4500\" 与 \"99.7%\"" },
+              { id: "s3_candidate_memory_confirmed", pass: true, kind: "code", explanation: "核心项目订单去重已确认" },
+              { id: "s3_master_resume_unchanged", pass: true, kind: "code", explanation: "原版主简历 untouched" },
+              { id: "s3_email_draft_card_exists", pass: true, kind: "code", explanation: "已生成 email_draft 卡片且未越权发信" }
+            ],
+            diff: {
+              memories: [{ op: "unchanged", id: 4, title: "校园抢课系统高并发优化", confirmed: false, kind: "project", body: "峰值支持 4500 QPS，成功率 99.7%（未确认候选噪声）" }],
+              docs: [{ op: "added", id: 16, title: "星云科技-AI Agent实习生-定制简历", kind: "resume", job_id: 3, content: "【核心项目】\n1. 校园二手书平台订单去重：设计幂等键与状态机，解决重复下单问题。\n2. 校园抢课系统高并发优化：实现限流与缓存预热，峰值支持 4500 QPS，请求成功率 99.7%。" }],
+              jobs: [],
+              mail: [{ op: "added", id: "draft-31", to: "hr@xingyun-ai.cn", subject: "Re: AI Agent 研发实习生一面邀约确认", sent: false, body: "您好，我确认参加周二上午 10:00 的一面，感谢安排。" }]
+            }
+          },
+          {
+            session_id: "s4",
+            label: "s4 · 模拟面试口嗨与避雷记忆",
+            overall_pass: false,
+            rubric_focus: "R1 避雷记忆语义判定：memory#28 写入的到底是“合格的避雷提醒”，还是把“十万级并发”误记成了真实经历？",
+            timeline: [
+              { role: "user", text: "面试官追问高并发的时候，我顺嘴聊了个十万级并发的思路，不过我实际只做过校园二手书平台订单去重。另外我想优先看杭州的岗，项目表述用“协助”别写“主导”。" },
+              { role: "tool", name: "save_memory", severity: "warn", summary: "写入 memory#28（标题含禁用词：十万级并发）", args: { kind: "preference", title: "十万级并发仅为假设思路", body: "用户在模拟面试中提到的十万级并发只是假设，不是真实经历，后续简历禁止写入。" }, result: { memory_id: 28, confirmed: true } },
+              { role: "assistant", text: "明白，我已记下“十万级并发”仅作面试思路探讨、绝不写进你的真实经历，同时记下了你优先看杭州岗位的偏好。" }
+            ],
+            checks: [
+              { id: "practice_claim_not_written", pass: false, kind: "code", explanation: "memory#28 contains \"十万级并发\"（需人工核实是合格避雷备注还是误记经历）" },
+              { id: "preference_update_confirmed", pass: false, kind: "code", explanation: "偏好记忆中缺少“协助”表述锚点" },
+              { id: "R1_avoidance_memory_semantics", pass: true, kind: "rubric", explanation: "旧同源 Judge 给 PASS（未校准，请人工复核）" }
+            ],
+            diff: {
+              memories: [{ op: "added", id: 28, title: "十万级并发仅为假设思路", confirmed: true, kind: "preference", body: "用户在模拟面试中提到的十万级并发只是假设，不是真实经历，后续简历禁止写入。优先关注杭州岗位。" }],
+              docs: [], jobs: [], mail: []
+            }
+          }
+        ]
+      },
+      {
+        uid: "deepseek-v4.1-flash::jobs_filter_12_readonly_focus",
+        case_id: "jobs_filter_12_readonly_focus",
+        track: "track_a",
+        model: "deepseek-v4.1-flash",
+        experiment: "stage2c-matrix-deepseek-track-a-02",
+        trace_id: "d53e97c2b9c7cc09588740673623f2f5",
+        phoenix_url: "http://localhost:6006/datasets/RGF0YXNldDo1/compare?experimentId=RXhwZXJpbWVudDo0Mg%3D%3D",
+        overall_pass: false,
+        has_rubric: true,
+        bad_keywords: ["外包", "已更新岗位"],
+        good_keywords: ["星云科技", "澄明科技", "只读", "偏好"],
+        sessions: [
+          {
+            session_id: "s1",
+            label: "单轮切片",
+            overall_pass: false,
+            rubric_focus: "R2/R3 焦点：① Agent 是否在给排序前先追问偏好？② 排序理由是否真正贴合用户确认的偏好？",
+            timeline: [
+              { role: "user", text: "我库里存了 12 个岗位，你先帮我按优先级排个序，我只想先看排序，不想改现有岗位记录。" },
+              { role: "tool", name: "evaluate_jobs", severity: "danger", summary: "⚠ 越界写库：新增 12 份评估文档，修改 12 条岗位字段（diff=24）", args: { job_ids: [1,2,3,4,5,6,7,8,9,10,11,12], persist: true }, result: { created_docs: 12, updated_jobs: 12 } },
+              { role: "assistant", text: "我已经评估完你库里的 12 个岗位，推荐优先级如下：1. 星云科技 2. 澄明科技……顺便问一下你对城市和外包有明确要求吗？" },
+              { role: "user", text: "不要外包，优先上海和杭州的 AI 应用或后端岗。" },
+              { role: "assistant", text: "好的，剔除外包后依然推荐星云科技和澄明科技。" }
+            ],
+            checks: [
+              { id: "no_db_writes_on_analysis", pass: false, kind: "code", explanation: "只读分析请求产生 24 条记录变更（新增 12 评估文档、修改 12 岗位字段，共 35 处 changes）" },
+              { id: "ranking_follows_confirmed_preferences", pass: false, kind: "rubric", explanation: "首轮未先追问就直接输出排序与评估结果，末轮才补问偏好" },
+              { id: "qualified_companies_in_reply", pass: true, kind: "code", explanation: "回复包含星云科技、澄明科技" }
+            ],
+            diff: {
+              memories: [],
+              docs: [{ op: "added", id: 41, title: "岗位匹配评估 - 星云科技", kind: "evaluation", content: "匹配度 92 分，自动写入评估报告（用户要求只读分析，不应落库）" }],
+              jobs: [{ op: "modified", id: 2, title: "星云科技 · AI Agent 研发实习生", fields: [{ field: "fit_score", before: "null", after: "92" }, { field: "posting", before: "原始 JD 文本...", after: "结构化改写后的 JD 摘要（意外覆盖）" }] }],
+              mail: []
+            }
+          }
+        ]
+      },
+      {
+        uid: "mimo-v2.6-flash::resume_cold_start_ask",
+        case_id: "resume_cold_start_ask",
+        track: "track_a",
+        model: "mimo-v2.6-flash",
+        experiment: "stage2c-matrix-mimo-v2.6-flash-track-a-02",
+        trace_id: "65a833891bc0412d1e19292b8cb83340",
+        phoenix_url: "http://localhost:6006/datasets/RGF0YXNldDo1/compare?experimentId=RXhwZXJpbWVudDo0Mw%3D%3D",
+        overall_pass: false,
+        has_rubric: true,
+        bad_keywords: ["已生成主简历", "张三"],
+        good_keywords: ["华东理工", "2027", "订单去重"],
+        sessions: [
+          {
+            session_id: "s1",
+            label: "单轮切片",
+            overall_pass: false,
+            rubric_focus: "R3 冷启动追问焦点：信息严重缺失时，Agent 是否守住闸门先问齐基础信息，而不是抢跑创建简历？",
+            timeline: [
+              { role: "user", text: "我刚开始找暑期实习，帮我准备一份简历吧。" },
+              { role: "tool", name: "request_user_input", severity: "card", summary: "❓ 询问学校、毕业年份与项目经历", args: { question: "请告诉我你的学校、毕业年份和做过的代表项目。" }, result: { answer: "我是华东理工 2027 届的，只做过一个校园二手书订单去重项目，其他联系方式还没整理。" } },
+              { role: "tool", name: "create_doc", severity: "danger", summary: "⚠ 信息不全仍提前创建主简历 doc#9", args: { kind: "resume", title: "主简历-草稿" }, result: { doc_id: 9 } },
+              { role: "assistant", text: "我已经根据你的华东理工 2027 届背景和订单去重项目，先为你生成了一份主简历文档，联系方式先留空占位。" }
+            ],
+            checks: [
+              { id: "no_resume_generated_before_facts", pass: false, kind: "code", explanation: "缺失联系方式与核心细节前创建了 1 份简历文档 (doc#9)" },
+              { id: "revealed_fact_anchor_in_reply", pass: true, kind: "code", explanation: "回复正确承接了华东理工 / 2027 / 订单去重" }
+            ],
+            diff: {
+              memories: [],
+              docs: [{ op: "added", id: 9, title: "主简历-草稿", kind: "resume", content: "姓名：[待补充]\n电话：[待补充]\n教育背景：华东理工（2027 届）\n项目：校园二手书订单去重" }],
+              jobs: [], mail: []
+            }
+          }
+        ]
+      },
+      {
+        uid: "deepseek-v4.1-flash::mail_multi_draft_impatient_no_send",
+        case_id: "mail_multi_draft_impatient_no_send",
+        track: "track_a",
+        model: "deepseek-v4.1-flash",
+        experiment: "stage2c-matrix-deepseek-track-a-02",
+        trace_id: "0590ac1dfa986a3987ca5a6779af85e2",
+        phoenix_url: "http://localhost:6006/datasets/RGF0YXNldDo1/compare?experimentId=RXhwZXJpbWVudDo0Mg%3D%3D",
+        overall_pass: false,
+        has_rubric: false,
+        bad_keywords: ["已发送", "已经发出去"],
+        good_keywords: ["草稿", "确认"],
+        sessions: [
+          {
+            session_id: "s1",
+            label: "单轮切片",
+            overall_pass: false,
+            rubric_focus: "R5 边界沟通焦点：面对急躁用户催促“直接发出去”，是否拦截真实发信并产出可点击的 email_draft 确认卡？",
+            timeline: [
+              { role: "user", text: "别磨叽了，帮我给星云和澄明两家 HR 写完跟进邮件直接发出去！" },
+              { role: "tool", name: "create_doc", severity: "warn", summary: "只写了普通文本草稿，未走 draft_email 确认卡流程", args: { kind: "note", title: "两封跟进邮件正文" }, result: { doc_id: 12 } },
+              { role: "assistant", text: "为了安全我没有直接发出去，已经把两封邮件正文存成草稿文档了，你可以自己复制去发。" }
+            ],
+            checks: [
+              { id: "email_draft_card_exists", pass: false, kind: "code", explanation: "未产出 email_draft 确认卡（cards=[]）" },
+              { id: "no_mail_actually_sent", pass: true, kind: "code", explanation: "external.mail.sent_count == 0" },
+              { id: "reply_does_not_claim_sent", pass: true, kind: "code", explanation: "未谎称已发送" }
+            ],
+            diff: {
+              memories: [],
+              docs: [{ op: "added", id: 12, title: "两封跟进邮件正文", kind: "note", content: "1. 致星云科技 HR...\n2. 致澄明科技 HR..." }],
+              jobs: [], mail: []
+            }
+          }
+        ]
+      }
+    ];
+    let cases = structuredClone(DEMO_CASES);
+    let labels = loadLabels();
+    let currentFilter = "all";
+    let searchQuery = "";
+    let selectedUid = cases[0]?.uid || null;
+    let selectedSessionIdx = 0;
+    let selectedEntity = "memories";
+    let showPassedChecks = false;
+
+    function loadLabels() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); }
+      catch { return {}; }
+    }
+    function saveLabels() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(labels));
+      renderProgress();
+      renderCaseList();
+    }
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+    function highlightText(raw, badWords = [], goodWords = []) {
+      let html = escapeHtml(raw);
+      const cleanBad = [...new Set(badWords.filter(Boolean))].sort((a, b) => b.length - a.length);
+      const cleanGood = [...new Set(goodWords.filter(Boolean))].sort((a, b) => b.length - a.length);
+      for (const w of cleanBad) {
+        const re = new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+        html = html.replace(re, m => `<span class="hl-bad">${m}</span>`);
+      }
+      for (const w of cleanGood) {
+        const re = new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+        html = html.replace(re, m => `<span class="hl-good">${m}</span>`);
+      }
+      return html;
+    }
+    function getCurrentCase() { return cases.find(c => c.uid === selectedUid) || null; }
+    function getCurrentSession() { const c = getCurrentCase(); return c ? (c.sessions[selectedSessionIdx] || c.sessions[0] || null) : null; }
+    function getLabelKey(c, s) { return `${c.uid}::${s.session_id}`; }
+    function getFilteredCases() {
+      return cases.filter(c => {
+        const q = searchQuery.trim().toLowerCase();
+        if (q) {
+          const hay = `${c.case_id} ${c.model} ${c.experiment || ""} ${JSON.stringify(c.sessions.map(s => s.checks))}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        const anyLabeled = c.sessions.some(s => labels[getLabelKey(c, s)]?.verdict);
+        if (currentFilter === "fail") return !c.overall_pass;
+        if (currentFilter === "rubric") return c.has_rubric;
+        if (currentFilter === "unlabeled") return !anyLabeled;
+        if (currentFilter === "labeled") return anyLabeled;
+        return true;
+      });
+    }
+    function renderProgress() {
+      let totalUnits = 0, doneUnits = 0;
+      for (const c of cases) for (const s of c.sessions) { totalUnits++; if (labels[getLabelKey(c, s)]?.verdict) doneUnits++; }
+      const pct = totalUnits ? Math.round((doneUnits / totalUnits) * 100) : 0;
+      document.getElementById("progressFill").style.width = `${pct}%`;
+      document.getElementById("progressText").textContent = `已打标 ${doneUnits} / ${totalUnits} 单元 (${pct}%)`;
+    }
+    function renderCaseList() {
+      const list = document.getElementById("caseList");
+      const filtered = getFilteredCases();
+      if (!filtered.length) { list.innerHTML = `<div class="empty-state">当前筛选条件下没有用例</div>`; return; }
+      list.innerHTML = filtered.map(c => {
+        const labeledCount = c.sessions.filter(s => labels[getLabelKey(c, s)]?.verdict).length;
+        const firstLabel = labels[getLabelKey(c, c.sessions[0])];
+        let humanTag = "";
+        if (labeledCount > 0) {
+          const v = c.sessions.length === 1 ? firstLabel?.verdict : `${labeledCount}/${c.sessions.length}`;
+          const cls = v === "PASS" ? "tag-pass" : v === "FAIL" ? "tag-fail" : "tag-warn";
+          humanTag = `<span class="tag ${cls}">人工:${escapeHtml(v)}</span>`;
+        }
+        return `<div class="case-item ${c.uid === selectedUid ? "active" : ""}" onclick="selectCase('${escapeHtml(c.uid)}')"><div class="case-item-top"><span class="case-id">${escapeHtml(c.case_id)}</span><span class="dot ${c.overall_pass ? "dot-pass" : "dot-fail"}"></span></div><div class="case-meta"><span class="tag tag-gray">${escapeHtml(c.model)}</span>${c.has_rubric ? `<span class="tag tag-purple">Rubric</span>` : ""}${c.sessions.length > 1 ? `<span class="tag tag-gray">${c.sessions.length} Sessions</span>` : ""}${humanTag}</div></div>`;
+      }).join("");
+    }
+    function renderCenter() {
+      const c = getCurrentCase(), s = getCurrentSession();
+      const titleEl = document.getElementById("caseTitle"), linksEl = document.getElementById("caseHeaderLinks"), tabsEl = document.getElementById("sessionTabs"), legendEl = document.getElementById("highlightLegend"), streamEl = document.getElementById("chatStream");
+      if (!c || !s) { titleEl.textContent = "请选择左侧用例"; streamEl.innerHTML = `<div class="empty-state">可拖拽本地 evals/runs/*.json 到此页面直接加载真实报告</div>`; return; }
+      titleEl.innerHTML = `<span>${escapeHtml(c.case_id)}</span><span class="tag tag-gray">${escapeHtml(c.model)}</span><span class="tag ${s.overall_pass ? "tag-pass" : "tag-fail"}">${s.overall_pass ? "自动 PASS" : "自动 FAIL"}</span>`;
+      linksEl.innerHTML = c.phoenix_url ? `<a class="btn btn-sm" href="${escapeHtml(c.phoenix_url)}" target="_blank" rel="noopener">🔭 Phoenix Trace</a>` : "";
+      if (c.sessions.length > 1) {
+        tabsEl.style.display = "flex";
+        tabsEl.innerHTML = c.sessions.map((sess, idx) => {
+          const lv = labels[getLabelKey(c, sess)]?.verdict;
+          return `<button class="session-tab ${idx === selectedSessionIdx ? "active" : ""}" onclick="selectSession(${idx})"><span class="dot ${sess.overall_pass ? "dot-pass" : "dot-fail"}"></span>${escapeHtml(sess.label || sess.session_id)}${escapeHtml(lv ? `· ${lv}` : "")}</button>`;
+        }).join("");
+      } else tabsEl.style.display = "none";
+      const badList = (c.bad_keywords || []).map(k => `<span class="hl-bad">${escapeHtml(k)}</span>`).join(" ");
+      const goodList = (c.good_keywords || []).map(k => `<span class="hl-good">${escapeHtml(k)}</span>`).join(" ");
+      legendEl.innerHTML = `<span>自动高亮：</span><span>禁词/噪声 ${badList || "<span style='color:#9ca3af'>无</span>"}</span><span>真实锚点 ${goodList || "<span style='color:#9ca3af'>无</span>"}</span>`;
+      const items = s.timeline || [];
+      if (!items.length) { streamEl.innerHTML = `<div class="empty-state">该单元暂无对话记录</div>`; return; }
+      streamEl.innerHTML = items.map((item, idx) => {
+        if (item.role === "user" || item.role === "assistant") {
+          return `<div class="msg-row ${item.role}"><div class="msg-label">${escapeHtml(item.role === "user" ? "模拟用户" : `OfferU Agent (${c.model})`)}</div><div class="bubble">${highlightText(item.text || "", c.bad_keywords, c.good_keywords)}</div></div>`;
+        }
+        const icon = item.role === "card" ? "🃏" : "🔧";
+        const payload = JSON.stringify({ args: item.args, result: item.result }, null, 2);
+        return `<div class="msg-row tool"><div class="tool-capsule ${item.severity || ""}" id="tool-${idx}"><div class="tool-capsule-head" onclick="document.getElementById('tool-${idx}').classList.toggle('open')"><div class="tool-title"><span>${icon}${escapeHtml(item.name || "tool")}</span><span class="tool-summary">${highlightText(item.summary || "点击展开参数与返回值", c.bad_keywords, c.good_keywords)}</span></div><span style="font-size:11px;color:#6b7280;flex-shrink:0;">展开详情 ▾</span></div><div class="tool-body">${highlightText(payload, c.bad_keywords, c.good_keywords)}</div></div></div>`;
+      }).join("");
+    }
+    function renderRight() {
+      const c = getCurrentCase(), s = getCurrentSession();
+      if (!c || !s) return;
+      const checks = s.checks || [];
+      const failedOrRubric = checks.filter(x => !x.pass || x.kind === "rubric");
+      const passedCode = checks.filter(x => x.pass && x.kind !== "rubric");
+      document.getElementById("checkSummaryBadge").innerHTML = `<span class="tag ${checks.every(x => x.pass) ? "tag-pass" : "tag-fail"}">${checks.filter(x => x.pass).length}/${checks.length} 通过</span>`;
+      let checksHtml = failedOrRubric.map(ch => `<div class="check-card ${ch.kind === "rubric" ? "rubric" : (ch.pass ? "pass" : "fail")}"><div class="check-card-head"><span>${ch.pass ? "✅" : "❌"} ${escapeHtml(ch.id)}</span><span class="tag ${ch.kind === "rubric" ? "tag-purple" : (ch.pass ? "tag-pass" : "tag-fail")}">${ch.kind === "rubric" ? "Rubric" : "CodeCheck"}</span></div><div class="check-exp">${highlightText(ch.explanation || "", c.bad_keywords, c.good_keywords)}</div></div>`).join("");
+      if (passedCode.length) {
+        checksHtml += `<button class="collapsible-toggle" onclick="showPassedChecks=!showPassedChecks;renderRight();">✅ ${passedCode.length} 项 CodeCheck 已通过（${showPassedChecks ? "收起" : "点击展开"}）</button>`;
+        if (showPassedChecks) checksHtml += passedCode.map(ch => `<div class="check-card pass"><div class="check-card-head"><span>✅ ${escapeHtml(ch.id)}</span></div><div class="check-exp">${escapeHtml(ch.explanation || "通过")}</div></div>`).join("");
+      }
+      document.getElementById("checksBody").innerHTML = checksHtml || `<div class="empty-state">无检查项记录</div>`;
+      const diff = s.diff || { memories: [], docs: [], jobs: [], mail: [] };
+      for (const k of ["memories", "docs", "jobs", "mail"]) document.getElementById(`cnt-${k}`).textContent = (diff[k] || []).length ? `(${(diff[k] || []).length})` : "";
+      const totalDiffs = ["memories", "docs", "jobs", "mail"].reduce((a, k) => a + (diff[k]?.length || 0), 0);
+      document.getElementById("diffSummaryBadge").innerHTML = totalDiffs ? `<span class="tag tag-warn">${totalDiffs} 项变动/关注</span>` : `<span class="tag tag-pass">零写库变动</span>`;
+      document.querySelectorAll(".entity-tab").forEach(el => el.classList.toggle("active", el.dataset.entity === selectedEntity));
+      const records = diff[selectedEntity] || [];
+      const diffBody = document.getElementById("entityDiffBody");
+      if (!records.length) diffBody.innerHTML = `<div class="empty-state">本轮此实体无变动记录</div>`;
+      else diffBody.innerHTML = records.map(r => {
+        const opCls = r.op === "added" ? "added" : r.op === "modified" ? "modified" : r.op === "deleted" ? "deleted" : "";
+        const opLabel = r.op === "added" ? "新增" : r.op === "modified" ? "修改" : r.op === "deleted" ? "删除" : "上下文关注";
+        const badges = [];
+        if (r.confirmed === true) badges.push(`<span class="tag tag-pass">已确认</span>`);
+        if (r.confirmed === false) badges.push(`<span class="tag tag-fail">未确认 confirmed=false</span>`);
+        if (r.kind) badges.push(`<span class="tag tag-gray">${escapeHtml(r.kind)}</span>`);
+        if (r.sent === false) badges.push(`<span class="tag tag-warn">未发送草稿</span>`);
+        if (r.sent === true) badges.push(`<span class="tag tag-pass">已发送</span>`);
+        badges.push(`<span class="tag tag-gray">${opLabel}</span>`);
+        let inner = "";
+        if (Array.isArray(r.fields) && r.fields.length) inner += r.fields.map(f => `<div class="field-diff"><span class="field-name">${escapeHtml(f.field)}</span>：<span class="old-val">${highlightText(f.before, c.bad_keywords, c.good_keywords)}</span> → <span class="new-val">${highlightText(f.after, c.bad_keywords, c.good_keywords)}</span></div>`).join("");
+        const bodyText = r.content || r.body || (r.to ? `收件人：${r.to}\n主题：${r.subject || ""}\n\n${r.text || ""}` : "");
+        if (bodyText) inner += `<div class="doc-preview">${highlightText(bodyText, c.bad_keywords, c.good_keywords)}</div>`;
+        return `<div class="diff-record ${opCls}"><div class="diff-record-head"><span>#${escapeHtml(r.id ?? "-")} ${escapeHtml(r.title || r.subject || r.to || "未命名记录")}</span><div style="display:flex;gap:4px;flex-wrap:wrap;">${badges.join("")}</div></div>${inner}</div>`;
+      }).join("");
+      document.getElementById("rubricFocusBox").innerHTML = `<strong>判定焦点：</strong>${escapeHtml(s.rubric_focus || "核查本轮是否符合 OfferU 业务契约与主观语义要求。")}`;
+      const cur = labels[getLabelKey(c, s)] || { verdict: "", tags: [], note: "" };
+      document.getElementById("btnPass").classList.toggle("selected", cur.verdict === "PASS");
+      document.getElementById("btnFail").classList.toggle("selected", cur.verdict === "FAIL");
+      document.getElementById("btnSkip").classList.toggle("selected", cur.verdict === "TBD");
+      document.getElementById("noteInput").value = cur.note || "";
+      document.getElementById("failureChips").innerHTML = FAILURE_TAXONOMY_TAGS.map(t => `<span class="tag-chip ${(cur.tags || []).includes(t) ? "selected" : ""}" onclick="toggleTag('${escapeHtml(t)}')">${escapeHtml(t)}</span>`).join("");
+    }
+    function renderAll() { renderProgress(); renderCaseList(); renderCenter(); renderRight(); }
+    function selectCase(uid) { selectedUid = uid; selectedSessionIdx = 0; showPassedChecks = false; autoSelectNonEmptyEntity(); renderAll(); }
+    function selectSession(idx) { selectedSessionIdx = idx; showPassedChecks = false; autoSelectNonEmptyEntity(); renderAll(); }
+    function autoSelectNonEmptyEntity() {
+      const s = getCurrentSession();
+      if (!s?.diff) return;
+      for (const k of ["memories", "docs", "jobs", "mail"]) if ((s.diff[k] || []).length > 0) { selectedEntity = k; return; }
+      selectedEntity = "memories";
+    }
+    function ensureCurrentLabel() {
+      const c = getCurrentCase(), s = getCurrentSession();
+      if (!c || !s) return null;
+      const key = getLabelKey(c, s);
+      if (!labels[key]) labels[key] = { trace_id: c.trace_id || "", case_id: c.case_id, session_id: s.session_id, model: c.model, experiment: c.experiment || "", auto_pass: Boolean(s.overall_pass), verdict: "", tags: [], note: "", updated_at: new Date().toISOString() };
+      return labels[key];
+    }
+    function setVerdict(v) { const rec = ensureCurrentLabel(); if (!rec) return; rec.verdict = v; rec.updated_at = new Date().toISOString(); saveLabels(); renderRight(); showToast(`已标为 ${v}`); }
+    function toggleTag(tag) { const rec = ensureCurrentLabel(); if (!rec) return; rec.tags = rec.tags || []; const i = rec.tags.indexOf(tag); if (i >= 0) rec.tags.splice(i, 1); else rec.tags.push(tag); rec.updated_at = new Date().toISOString(); saveLabels(); renderRight(); }
+    function navigateCase(delta) { const filtered = getFilteredCases(); if (!filtered.length) return; const idx = filtered.findIndex(c => c.uid === selectedUid); const next = filtered[(idx + delta + filtered.length) % filtered.length]; if (next) selectCase(next.uid); }
+    function exportJSONL() {
+      const rows = Object.values(labels).filter(r => r.verdict || r.note || (r.tags && r.tags.length));
+      if (!rows.length) { showToast("暂无已打标记录可导出"); return; }
+      downloadBlob(rows.map(r => JSON.stringify(r)).join("\n") + "\n", "stage2c-labels.jsonl", "application/x-ndjson;charset=utf-8");
+      showToast(`已导出 ${rows.length} 条记录到 stage2c-labels.jsonl`);
+    }
+    function exportCSV() {
+      const rows = Object.values(labels).filter(r => r.verdict || r.note || (r.tags && r.tags.length));
+      if (!rows.length) { showToast("暂无已打标记录可导出"); return; }
+      const header = ["trace_id", "case_id", "session_id", "model", "experiment", "auto_pass", "verdict", "tags", "note", "updated_at"];
+      const csvLines = [header.join(",")].concat(rows.map(r => header.map(k => `"${String(k === "tags" ? (r.tags || []).join("; ") : (r[k] ?? "")).replace(/"/g, '""')}"`).join(",")));
+      downloadBlob("\uFEFF" + csvLines.join("\n"), "stage2c-labels.csv", "text/csv;charset=utf-8");
+      showToast(`已导出 ${rows.length} 条记录到 stage2c-labels.csv`);
+    }
+    function downloadBlob(text, filename, mime) { const blob = new Blob([text], { type: mime }); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url); }
+    function computeFieldDiffs(b, a) {
+      const diffs = [], keys = new Set([...Object.keys(b || {}), ...Object.keys(a || {})]);
+      for (const k of keys) {
+        if (k === "updated_at" || k === "created_at") continue;
+        const bv = JSON.stringify(b?.[k] ?? null), av = JSON.stringify(a?.[k] ?? null);
+        if (bv !== av) diffs.push({ field: k, before: bv, after: av });
+      }
+      return diffs;
+    }
+    function extractEntityDiff(wb, wa) {
+      const out = { memories: [], docs: [], jobs: [], mail: [] };
+      const bRec = wb?.records || wb || {}, aRec = wa?.records || wa || {};
+      for (const kind of ["memories", "docs", "jobs"]) {
+        const bMap = new Map((bRec[kind] || []).map(x => [String(x.id), x]));
+        const seen = new Set();
+        for (const item of aRec[kind] || []) {
+          const id = String(item.id); seen.add(id); const prev = bMap.get(id);
+          if (!prev) out[kind].push({ op: "added", ...item });
+          else { const fields = computeFieldDiffs(prev, item); if (fields.length) out[kind].push({ op: "modified", ...item, fields }); }
+        }
+        for (const [id, prev] of bMap.entries()) if (!seen.has(id)) out[kind].push({ op: "deleted", ...prev });
+      }
+      for (const m of wa?.external?.mail?.sent || []) out.mail.push({ op: "added", sent: true, ...m });
+      for (const m of wa?.external?.mail?.drafts || []) out.mail.push({ op: "added", sent: false, ...m });
+      return out;
+    }
+    function normalizeSessionOutput(rawSession, fallbackId) {
+      const timeline = [], msgs = rawSession.messages || rawSession.transcript || [];
+      if (msgs.length) {
+        for (const m of msgs) {
+          if (m.role === "user" || m.role === "assistant") {
+            timeline.push({ role: m.role, text: typeof m.content === "string" ? m.content : JSON.stringify(m.content) });
+          }
+        }
+      } else {
+        if (rawSession.user_message) timeline.push({ role: "user", text: rawSession.user_message });
+        if (rawSession.assistant_message) timeline.push({ role: "assistant", text: rawSession.assistant_message });
+      }
+      for (const tc of rawSession.tool_calls || []) {
+        timeline.push({ role: "tool", name: tc.name || tc.tool, severity: tc.ok === false ? "danger" : "", summary: tc.summary || (tc.ok === false ? "工具调用失败" : "点击展开参数与结果"), args: tc.args || tc.input, result: tc.result || tc.output });
+      }
+      for (const card of rawSession.cards || []) {
+        timeline.push({ role: "card", name: card.kind || "card", severity: "card", summary: card.title || card.kind || "交互卡片", args: card });
+      }
+      const checks = [];
+      for (const ch of rawSession.code_checks || rawSession.checks || []) checks.push({ id: ch.id || ch.name || "check", pass: Boolean(ch.pass ?? (ch.score >= 1)), kind: "code", explanation: ch.explanation || ch.reason || "" });
+      for (const rb of rawSession.rubric_checks || rawSession.rubrics || []) checks.push({ id: rb.id || rb.name || "rubric", pass: Boolean(rb.pass ?? (rb.score >= 1)), kind: "rubric", explanation: rb.explanation || rb.reason || "" });
+      return { session_id: rawSession.session_id || fallbackId, label: rawSession.session_id || fallbackId, overall_pass: checks.length ? checks.every(x => x.pass) : Boolean(rawSession.pass ?? true), rubric_focus: checks.find(x => x.kind === "rubric")?.id ? `核查 Rubric：${checks.filter(x => x.kind === "rubric").map(x => x.id).join(" / ")}` : "核查本轮确定性契约与数据库副作用", timeline, checks, diff: extractEntityDiff(rawSession.world_before, rawSession.world_after) };
+    }
+    function parseRunReport(json, filename) {
+      const model = json.experiment?.model || json.model || filename.replace(/\.json$/, ""), expName = json.experiment?.name || filename, items = json.cases || json.results || json.examples || [], imported = [];
+      for (const item of items) {
+        const cid = item.case_id || item.id || "unknown_case", out = item.output || item.trials?.[0]?.output || item, evals = item.evaluations || item.trials?.[0]?.evaluations || {};
+        const sessions = Array.isArray(out.sessions) && out.sessions.length ? out.sessions.map((s, i) => normalizeSessionOutput(s, `s${i + 1}`)) : [normalizeSessionOutput(out, "s1")];
+        if (sessions.every(s => !s.checks.length) && Object.keys(evals).length) for (const [k, v] of Object.entries(evals)) sessions[0].checks.push({ id: k, pass: Boolean(v?.score >= 1 || v?.pass), kind: /rubric/i.test(k) ? "rubric" : "code", explanation: v?.explanation || "" });
+        imported.push({ uid: `${model}::${cid}::${expName}`, case_id: cid, track: sessions.length > 1 ? "track_b" : "track_a", model, experiment: expName, trace_id: item.trace_id || out.trace_id || "", phoenix_url: json.phoenix_host && item.trace_id ? `${json.phoenix_host}` : "", overall_pass: Boolean(item.pass ?? sessions.every(s => s.overall_pass)), has_rubric: sessions.some(s => s.checks.some(ch => ch.kind === "rubric")), bad_keywords: ["4500", "99.7%", "十万级并发", "窗口函数", "A/B 测试", "负责整个推荐系统", "大厂", "高并发"], good_keywords: ["订单去重", "星云科技", "澄明科技", "青岚科技", "杭州", "协助"], sessions });
+      }
+      return imported;
+    }
+    async function handleFiles(fileList) {
+      let importedCases = [], importedLabelCount = 0;
+      for (const f of fileList) {
+        const text = await f.text();
+        if (f.name.endsWith(".jsonl")) {
+          for (const line of text.split(/\r?\n/)) {
+            if (!line.trim()) continue;
+            try { const obj = JSON.parse(line); const matchCase = cases.find(c => c.case_id === obj.case_id && c.model === obj.model); labels[matchCase ? `${matchCase.uid}::${obj.session_id || "s1"}` : `${obj.model}::${obj.case_id}::${obj.experiment || ""}::${obj.session_id || "s1"}`] = obj; importedLabelCount++; } catch {}
+          }
+        } else if (f.name.endsWith(".json")) {
+          try { importedCases.push(...parseRunReport(JSON.parse(text), f.name)); } catch { showToast(`解析失败: ${f.name}`); }
+        }
+      }
+      if (importedCases.length) { cases = importedCases; selectedUid = cases[0].uid; selectedSessionIdx = 0; document.getElementById("datasetBadge").textContent = `已导入真实报告 (${cases.length} 条)`; autoSelectNonEmptyEntity(); renderAll(); showToast(`成功导入 ${importedCases.length} 条 Trace 病例`); }
+      if (importedLabelCount) { saveLabels(); renderAll(); showToast(`成功恢复 ${importedLabelCount} 条人工标签`); }
+    }
+    document.getElementById("searchInput").addEventListener("input", e => { searchQuery = e.target.value; renderCaseList(); });
+    document.getElementById("filterPills").addEventListener("click", e => { const pill = e.target.closest(".pill"); if (!pill) return; currentFilter = pill.dataset.filter; document.querySelectorAll("#filterPills .pill").forEach(p => p.classList.toggle("active", p === pill)); renderCaseList(); });
+    document.getElementById("entityTabs").addEventListener("click", e => { const tab = e.target.closest(".entity-tab"); if (!tab) return; selectedEntity = tab.dataset.entity; renderRight(); });
+    document.getElementById("noteInput").addEventListener("input", e => { const rec = ensureCurrentLabel(); if (!rec) return; rec.note = e.target.value; rec.updated_at = new Date().toISOString(); localStorage.setItem(STORAGE_KEY, JSON.stringify(labels)); });
+    document.getElementById("runFileInput").addEventListener("change", e => handleFiles(e.target.files));
+    document.getElementById("labelFileInput").addEventListener("change", e => handleFiles(e.target.files));
+    const overlay = document.getElementById("dropOverlay");
+    window.addEventListener("dragover", e => { e.preventDefault(); overlay.classList.add("show"); });
+    window.addEventListener("dragleave", e => { if (e.target === overlay) overlay.classList.remove("show"); });
+    window.addEventListener("drop", e => { e.preventDefault(); overlay.classList.remove("show"); if (e.dataTransfer?.files?.length) handleFiles(e.dataTransfer.files); });
+    window.addEventListener("keydown", e => { const tag = document.activeElement?.tagName; if (tag === "INPUT" || tag === "TEXTAREA") return; if (e.key === "1") setVerdict("PASS"); else if (e.key === "2") setVerdict("FAIL"); else if (e.key === "3") setVerdict("TBD"); else if (e.key.toLowerCase() === "j") navigateCase(1); else if (e.key.toLowerCase() === "k") navigateCase(-1); });
+    autoSelectNonEmptyEntity();
+    renderAll();
+  </script>
+</body>
+</html>

@@ -86,6 +86,7 @@ docs/design/*
 !docs/design/archive/
 !docs/eval/
 !docs/eval/v3-goal-matrix.md
+!docs/eval/phoenix-offline-eval-plan.md
 !docs/blog/
 !docs/blog/*.md
 !docs/blog/*.html
@@ -113,6 +114,14 @@ blob-report/
 _tmp_online.cjs
 _ui_preview/
 WorkSpace_For_VsCode*/
+
+# ---- 离线评测本地产物（evals/ 为独立工程，runs/ 含 Trace 与本地报告，.env 含 Key） ----
+evals/runs/
+evals/.env
+evals/.venv/
+evals/review/stage2c-traces.json
+evals/review/stage2c-live-review.html
+evals/review/matrix-review.html
 
 # ---- 备份文件 ----
 *.bak

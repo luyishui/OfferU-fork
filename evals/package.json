@@ -1,0 +1,32 @@
+{
+  "name": "offeru-evals",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "OfferU 独立离线评测工程（Arize Phoenix + 可组合沙盒）",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test harness/p1-regressions.test.ts harness/stage2-regressions.test.ts",
+    "eval:validate": "tsx harness/validate-datasets.ts",
+    "eval:review": "tsx harness/build-review.ts",
+    "eval:review:traces": "tsx harness/export-review-traces.ts",
+    "eval:review:live": "tsx harness/export-review-traces.ts && tsx harness/build-live-review.ts",
+    "eval:review:serve": "tsx harness/serve-live-review.ts",
+    "phoenix:up": "docker compose up -d phoenix",
+    "phoenix:down": "docker compose down",
+    "eval:smoke": "tsx harness/experiment.ts --dataset datasets/smoke-v0.json",
+    "eval:smoke:fake": "tsx harness/experiment.ts --dataset datasets/smoke-v0.json --dry-run-fake-llm"
+  },
+  "dependencies": {
+    "@arizeai/openinference-semantic-conventions": "2.18.1",
+    "@arizeai/phoenix-client": "8.1.0",
+    "@arizeai/phoenix-otel": "3.1.1",
+    "@offeru/core": "file:../packages/core",
+    "@opentelemetry/api": "1.10.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "4.23.16",
+    "typescript": "^5.9.0"
+  }
+}
